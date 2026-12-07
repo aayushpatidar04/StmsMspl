@@ -1,0 +1,12 @@
+# Use ONLY if your hosting does not let you point the domain's document root to the /public folder.
+# Rename this file to ".htaccess" and place it in the application root (next to artisan).
+# It routes every request into /public so that .env, storage and source code are never web-accessible.
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteRule ^(\.env|composer\.(json|lock)|artisan|storage|vendor|app|config|database|routes|resources|bootstrap)(/|$) - [F,L]
+    RewriteCond %{REQUEST_URI} !^/public/
+    RewriteRule ^(.*)$ public/$1 [L]
+</IfModule>
+<Files .env>
+    Require all denied
+</Files>
