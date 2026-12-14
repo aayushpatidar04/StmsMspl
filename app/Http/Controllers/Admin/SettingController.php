@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Models\IntegrationLog;
+use App\Services\GoogleSheetsService;
 use App\Services\WhatsAppService;
 use App\Support\NotificationEvents;
 use App\Support\Settings;
@@ -31,6 +32,12 @@ class SettingController extends Controller
         'whatsapp_template_lang' => 'nullable|string|max:10',
         'whatsapp_verify_token' => 'nullable|string|max:100',
         'whatsapp_app_secret' => 'nullable|string|max:100',
+        'google_sheets_spreadsheet_id' => 'nullable|string|max:100',
+        'google_sheets_service_account_json' => 'nullable|json',
+        'google_sheets_tickets_range' => 'nullable|string|max:50',
+        'google_sheets_assignments_range' => 'nullable|string|max:50',
+        'google_sheets_visits_range' => 'nullable|string|max:50',
+        'google_sheets_pending_actions_range' => 'nullable|string|max:50',
         'engineer_link_days' => 'nullable|integer|min:1|max:60',
         'otp_valid_minutes' => 'nullable|integer|min:2|max:60',
         'device_trust_days' => 'nullable|integer|min:1|max:30',
@@ -44,7 +51,7 @@ class SettingController extends Controller
         'feedback_low_threshold' => 'nullable|integer|min:1|max:5',
     ];
 
-    public const BOOLEANS = ['whatsapp_enabled', 'engineer_otp_enabled'];
+    public const BOOLEANS = ['whatsapp_enabled', 'engineer_otp_enabled', 'google_sheets_enabled'];
 
     public function edit()
     {
@@ -87,7 +94,7 @@ class SettingController extends Controller
         return back()->with('success', 'Settings saved.');
     }
 
-    public function test(Request $request, string $service, WhatsAppService $wa)
+    public function test(Request $request, string $service, WhatsAppService $wa, GoogleSheetsService $sheets)
     {
         if ($service === 'smtp') {
             $to = $request->validate(['test_email' => 'required|email'])['test_email'];
@@ -109,6 +116,12 @@ class SettingController extends Controller
                 $msg .= $send['ok'] ? ' | Test message sent.' : ' | Send failed: '.$send['error'];
                 $ok = $send['ok'];
             }
+            IntegrationLog::create(['service' => 'whatsapp', 'action' => 'test_connection', 'success' => $ok, 'message' => mb_substr($msg, 0, 1000)]);
+        } elseif ($service === 'google_sheets') {
+            $r = $sheets->testConnection();
+            $ok = $r['ok'];
+            $msg = $r['message'];
+            IntegrationLog::create(['service' => 'google_sheets', 'action' => 'test_connection', 'success' => $ok, 'message' => mb_substr($msg, 0, 1000)]);
         } else {
             abort(404);
         }

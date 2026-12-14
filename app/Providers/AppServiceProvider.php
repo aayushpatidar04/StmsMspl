@@ -3,7 +3,15 @@
 namespace App\Providers;
 
 use App\Models\Alert;
+use App\Models\PendingAction;
+use App\Models\ServiceTicket;
+use App\Models\ServiceVisit;
+use App\Models\TicketAssignment;
 use App\Models\User;
+use App\Observers\PendingActionObserver;
+use App\Observers\ServiceTicketObserver;
+use App\Observers\ServiceVisitObserver;
+use App\Observers\TicketAssignmentObserver;
 use App\Services\EngineerLinkService;
 use App\Services\NotificationService;
 use App\Services\WorkingHoursCalculator;
@@ -37,6 +45,12 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('public-request', fn (Request $r) => [Limit::perMinute(3)->by($r->ip()), Limit::perHour(20)->by($r->ip())]);
         RateLimiter::for('engineer', fn (Request $r) => Limit::perMinute(60)->by($r->ip()));
         RateLimiter::for('login', fn (Request $r) => Limit::perMinute(5)->by(strtolower((string) $r->input('email')).'|'.$r->ip()));
+
+        // Register model observers for Google Sheets sync
+        ServiceTicket::observe(ServiceTicketObserver::class);
+        TicketAssignment::observe(TicketAssignmentObserver::class);
+        ServiceVisit::observe(ServiceVisitObserver::class);
+        PendingAction::observe(PendingActionObserver::class);
 
         $this->applyRuntimeSettings();
 

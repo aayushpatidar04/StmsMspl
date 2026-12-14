@@ -36,6 +36,16 @@
                 <div class="col-md-6"><label class="form-label small">App secret (webhook signature)</label><input type="password" name="whatsapp_app_secret" class="form-control form-control-sm" placeholder="{{ setting('whatsapp_app_secret') ? '(saved)' : '' }}"></div>
                 <div class="col-md-6 small text-muted pt-4">Webhook URL: <code>{{ url('/webhooks/whatsapp') }}</code></div>
             </div></div>
+
+            <div class="card mb-3"><div class="card-header">Google Sheets Sync</div><div class="card-body row g-2">
+                <div class="col-12"><div class="form-check form-switch"><input class="form-check-input" type="checkbox" name="google_sheets_enabled" value="1" id="gse" @checked(setting('google_sheets_enabled') == '1')><label class="form-check-label" for="gse">Enable Google Sheets sync</label></div></div>
+                <div class="col-12"><label class="form-label small">Spreadsheet ID</label><input name="google_sheets_spreadsheet_id" value="{{ $v('google_sheets_spreadsheet_id') }}" class="form-control form-control-sm" placeholder="From URL: docs.google.com/spreadsheets/d/{ID}/edit"></div>
+                <div class="col-12"><label class="form-label small">Service Account JSON</label><textarea name="google_sheets_service_account_json" class="form-control form-control-sm" rows="4" placeholder='{"type":"service_account","project_id":"...","private_key_id":"...","private_key":"-----BEGIN PRIVATE KEY-----\n...","client_email":"...","client_id":"...","auth_uri":"https://accounts.google.com/o/oauth2/auth","token_uri":"https://oauth2.googleapis.com/token","auth_provider_x509_cert_url":"https://www.googleapis.com/oauth2/v1/certs","client_x509_cert_url":"..."}'>{{ json_encode($v('google_sheets_service_account_json')) }}</textarea><div class="form-text">Paste the full JSON from Google Cloud Console → Service Account → Keys → Create new key (JSON)</div></div>
+                <div class="col-md-6"><label class="form-label small">Tickets sheet range</label><input name="google_sheets_tickets_range" value="{{ $v('google_sheets_tickets_range', 'Tickets') }}" class="form-control form-control-sm" placeholder="e.g. Tickets"></div>
+                <div class="col-md-6"><label class="form-label small">Assignments sheet range</label><input name="google_sheets_assignments_range" value="{{ $v('google_sheets_assignments_range', 'Assignments') }}" class="form-control form-control-sm" placeholder="e.g. Assignments"></div>
+                <div class="col-md-6"><label class="form-label small">Visits sheet range</label><input name="google_sheets_visits_range" value="{{ $v('google_sheets_visits_range', 'Visits') }}" class="form-control form-control-sm" placeholder="e.g. Visits"></div>
+                <div class="col-md-6"><label class="form-label small">Pending Actions sheet range</label><input name="google_sheets_pending_actions_range" value="{{ $v('google_sheets_pending_actions_range', 'PendingActions') }}" class="form-control form-control-sm" placeholder="e.g. PendingActions"></div>
+            </div></div>
         </div>
 
         <div class="col-lg-6">
@@ -81,6 +91,10 @@
     <div class="col-md-6"><form method="POST" action="{{ route('admin.settings.test', 'whatsapp') }}" class="card card-body">@csrf
         <h6>Test WhatsApp connection</h6>
         <div class="input-group input-group-sm"><input name="test_number" class="form-control" placeholder="Optional test number"><input name="test_template" class="form-control" placeholder="Template e.g. hello_world"><button class="btn btn-outline-success">Test</button></div>
+    </form></div>
+    <div class="col-md-6"><form method="POST" action="{{ route('admin.settings.test', 'google_sheets') }}" class="card card-body">@csrf
+        <h6>Test Google Sheets connection</h6>
+        <button class="btn btn-outline-info">Test Connection</button>
     </form></div>
 </div>
 <div class="card mt-3"><div class="card-header">Recent integration tests</div><ul class="list-group list-group-flush small">
