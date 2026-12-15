@@ -3,6 +3,7 @@
 @section('content')
 <h4 class="mb-1">Register a Service Request</h4>
 <p class="text-muted">No login required. You will receive a ticket number and an email receipt. Fields marked <span class="text-danger">*</span> are mandatory.</p>
+<p class="small"><a href="{{ route('sales.request.create') }}">Sales team: register with full internal fields →</a></p>
 <form method="POST" action="{{ route('request.store') }}" enctype="multipart/form-data">
     @csrf
     <input type="hidden" name="form_token" value="{{ $formToken }}">

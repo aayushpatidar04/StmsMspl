@@ -27,6 +27,8 @@ Route::get('/', fn () => redirect()->route(auth()->check() ? 'dashboard' : 'requ
 Route::get('/service-request', [PublicRequestController::class, 'create'])->name('request.create');
 Route::post('/service-request', [PublicRequestController::class, 'store'])->middleware('throttle:public-request')->name('request.store');
 Route::get('/service-request/submitted', [PublicRequestController::class, 'thanks'])->name('request.thanks');
+Route::get('/sales-request', [PublicRequestController::class, 'createSales'])->name('sales.request.create');
+Route::post('/sales-request', [PublicRequestController::class, 'storeSales'])->middleware('throttle:public-request')->name('sales.request.store');
 
 /* ----------------------------------------------------------- Engineer secure link (no login, OTP verified) */
 Route::prefix('e/{token}')->name('engineer.')->middleware('throttle:engineer')->controller(EngineerPortalController::class)->group(function () {
