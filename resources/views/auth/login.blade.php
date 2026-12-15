@@ -13,6 +13,7 @@
             <div class="form-check mb-3"><input class="form-check-input" type="checkbox" name="remember" id="remember"><label class="form-check-label" for="remember">Remember me</label></div>
             <button class="btn btn-brand w-100">Login</button>
         </form>
+        <p class="text-center mt-2 small"><a href="{{ route('password.request') }}">Forgot password?</a></p>
     </div>
 </div>
 <p class="text-center mt-3 small"><a href="{{ route('request.create') }}">Register a service request without login →</a></p>
