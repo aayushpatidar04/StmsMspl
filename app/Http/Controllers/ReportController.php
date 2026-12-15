@@ -31,6 +31,7 @@ class ReportController extends Controller
         'pm-due' => 'Preventive Maintenance Due Report',
         'billing' => 'Chargeable Service and Billing Handover Report',
         'opportunity' => 'New Business Opportunity Report',
+        'engineer-rejection' => 'Engineer Rejection Report',
     ];
 
     public function index()
@@ -292,13 +293,31 @@ class ReportController extends Controller
         return [['Ticket No', 'Branch', 'Customer', 'Product', 'Coverage', 'Billing Handover', 'Principal Claim', 'Spares Consumed', 'DRA Ref', 'CRM Ref', 'Closed'], $rows];
     }
 
-    protected function rOpportunity(Request $r, Carbon $from, Carbon $to, ?int $b): array
+    protected function rEngineerRejection(Request $r, Carbon $from, Carbon $to, ?int $b): array
     {
-        $rows = $this->tickets($r, $b)->whereBetween('closed_at', [$from, $to])->whereNotNull('new_business_opportunity')->where('new_business_opportunity', '!=', '')
-            ->with('branch', 'salesperson')->orderBy('closed_at')->get()
-            ->map(fn ($t) => [$t->ticket_no, $t->branch?->name, $t->customer_name, $t->contact_person, $t->contact_number, $t->productSummary(),
-                $t->new_business_opportunity, $t->salesperson?->name, fmt_dt($t->closed_at)])->all();
+        $rows = TicketAssignment::with('ticket.branch', 'engineer')
+            ->whereNotNull('declined_at')
+            ->whereBetween('declined_at', [$from, $to])
+            ->when($b, fn ($q) => $q->whereHas('ticket', fn ($t) => $t->where('branch_id', $b)))
+            ->orderByDesc('declined_at')
+            ->get()
+            ->map(fn ($a) => [
+                $a->ticket?->ticket_no,
+                $a->ticket?->branch?->name,
+                $a->engineer?->name,
+                $a->kind,
+                $a->declined_at ? $a->declined_at->format('d-M-Y h:i A') : '—',
+                $a->decline_reason ?: '—',
+                $a->ticket?->customer_name,
+                $a->ticket?->city,
+                $a->ticket?->productSummary(),
+            ])->all();
 
-        return [['Ticket No', 'Branch', 'Customer', 'Contact', 'Phone', 'Product', 'Opportunity', 'Salesperson', 'Closed'], $rows];
+        $summary = [
+            'Total Rejections' => count($rows),
+            'Unique Engineers' => collect($rows)->pluck(2)->unique()->count(),
+        ];
+
+        return [['Ticket No', 'Branch', 'Engineer', 'Assignment Kind', 'Declined At', 'Decline Reason', 'Customer', 'City', 'Product'], $rows, $summary];
     }
 }
