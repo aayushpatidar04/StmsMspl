@@ -41,9 +41,9 @@
 </div>
 
 <div class="row g-3 mb-3">
-    <div class="col-lg-4"><div class="card h-100"><div class="card-header">Tickets by Status</div><div class="card-body"><canvas id="cStatus" height="220"></canvas></div></div></div>
-    <div class="col-lg-4"><div class="card h-100"><div class="card-header">Open Tickets by Branch</div><div class="card-body"><canvas id="cBranch" height="220"></canvas></div></div></div>
-    <div class="col-lg-4"><div class="card h-100"><div class="card-header">Requests Received – Last 14 Days</div><div class="card-body"><canvas id="cDaily" height="220"></canvas></div></div></div>
+    <div class="col-lg-4"><div class="card h-100"><div class="card-header">Tickets by Status</div><div class="card-body" style="height:260px;position:relative;"><canvas id="cStatus"></canvas></div></div></div>
+    <div class="col-lg-4"><div class="card h-100"><div class="card-header">Open Tickets by Branch</div><div class="card-body" style="height:260px;position:relative;"><canvas id="cBranch"></canvas></div></div></div>
+    <div class="col-lg-4"><div class="card h-100"><div class="card-header">Requests Received – Last 14 Days</div><div class="card-body" style="height:260px;position:relative;"><canvas id="cDaily"></canvas></div></div></div>
 </div>
 
 <div class="row g-3">
@@ -94,9 +94,9 @@
 <script>
     const c = @json($chart);
     const palette = ['#1f4e79','#e8711c','#20c997','#6f42c1','#dc3545','#0dcaf0','#ffc107','#198754','#6c757d','#fd7e14','#6610f2','#0d6efd','#adb5bd','#212529','#d63384'];
-    new Chart(document.getElementById('cStatus'), { type: 'doughnut', data: { labels: c.status.labels, datasets: [{ data: c.status.data, backgroundColor: palette }] }, options: { plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 10 } } } } } });
-    new Chart(document.getElementById('cBranch'), { type: 'bar', data: { labels: c.branch.labels, datasets: [{ label: 'Open tickets', data: c.branch.data, backgroundColor: '#1f4e79' }] }, options: { plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } } });
-    new Chart(document.getElementById('cDaily'), { type: 'line', data: { labels: c.daily.labels, datasets: [{ label: 'Requests', data: c.daily.data, borderColor: '#e8711c', backgroundColor: 'rgba(232,113,28,.15)', fill: true, tension: .3 }] }, options: { plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } } });
+    new Chart(document.getElementById('cStatus'), { type: 'doughnut', data: { labels: c.status.labels, datasets: [{ data: c.status.data, backgroundColor: palette }] }, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 10 } } } } } });
+    new Chart(document.getElementById('cBranch'), { type: 'bar', data: { labels: c.branch.labels, datasets: [{ label: 'Open tickets', data: c.branch.data, backgroundColor: '#1f4e79' }] }, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } } });
+    new Chart(document.getElementById('cDaily'), { type: 'line', data: { labels: c.daily.labels, datasets: [{ label: 'Requests', data: c.daily.data, borderColor: '#e8711c', backgroundColor: 'rgba(232,113,28,.15)', fill: true, tension: .3 }] }, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } } });
     // Auto-refresh the dashboard every 2 minutes for near real-time visibility
     setTimeout(() => location.reload(), 120000);
 </script>
