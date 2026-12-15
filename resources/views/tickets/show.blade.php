@@ -376,7 +376,8 @@
             </div>
             @endif
 
-            @if(in_array($t->status, [\App\Support\TicketStatus::RESOLVED, \App\Support\TicketStatus::AWAITING_FSR_VERIFICATION, \App\Support\TicketStatus::AWAITING_CUSTOMER_CONFIRMATION]))
+            {{-- Client confirmation step disabled: FSR verification now jumps directly to final closure --}}
+            {{-- @if(in_array($t->status, [\App\Support\TicketStatus::RESOLVED, \App\Support\TicketStatus::AWAITING_FSR_VERIFICATION, \App\Support\TicketStatus::AWAITING_CUSTOMER_CONFIRMATION]))
             <div class="card mb-3 border-success">
                 <div class="card-header"><i class="bi bi-telephone-inbound"></i> Customer satisfactory completion confirmation</div>
                 <form method="POST" action="{{ route('tickets.confirmation', $t) }}" enctype="multipart/form-data" class="card-body">@csrf
@@ -387,7 +388,7 @@
                     <button class="btn btn-sm btn-success w-100">Record confirmation</button>
                 </form>
             </div>
-            @endif
+            @endif --}}
 
             @if($t->isOpen() && $t->status !== \App\Support\TicketStatus::NEW)
             <div class="card mb-3">

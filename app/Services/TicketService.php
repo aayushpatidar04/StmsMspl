@@ -301,7 +301,10 @@ class TicketService
             $visit->fsrs()->where('status', 'submitted')->update(['status' => 'verified', 'reviewed_by' => $user->id, 'reviewed_at' => now(), 'review_remarks' => $remarks]);
             $visit->update(['fsr_status' => 'verified']);
             if ($t->status === S::AWAITING_FSR_VERIFICATION) {
-                $this->setStatus($t, S::AWAITING_CUSTOMER_CONFIRMATION, $user, 'FSR verified for visit #'.$visit->visit_no);
+                // $this->setStatus($t, S::AWAITING_CUSTOMER_CONFIRMATION, $user, 'FSR verified for visit #'.$visit->visit_no);
+                // Client confirmation step skipped - jump straight to final closure
+                $ready = $this->closureBlockers($t->refresh()) === [];
+                $this->setStatus($t, $ready ? S::READY_FOR_CLOSURE : $t->status, $user, 'FSR verified for visit #'.$visit->visit_no.'; customer confirmation step skipped.');
             } else {
                 $this->history($t, $t->status, $t->status, $user, 'FSR verified for visit #'.$visit->visit_no);
             }
@@ -372,9 +375,9 @@ class TicketService
                 $b[] = 'The latest visit outcome is not "Resolved".';
             }
         }
-        if (! $t->customer_confirmed_at) {
-            $b[] = 'Customer satisfactory completion confirmation is not recorded.';
-        }
+        // if (! $t->customer_confirmed_at) {
+        //     $b[] = 'Customer satisfactory completion confirmation is not recorded.';
+        // }
         if ($t->openPendingAction) {
             $b[] = 'There is an open pending action.';
         }
