@@ -6,6 +6,7 @@ use App\Models\AuditLog;
 use App\Models\Engineer;
 use App\Models\ServiceTicket;
 use App\Services\EngineerLinkService;
+use App\Services\NotificationService;
 use App\Services\TicketService;
 use App\Support\TicketStatus as S;
 use Illuminate\Http\Request;
@@ -106,15 +107,20 @@ class TicketActionController extends Controller
         return back()->with('success', 'Engineer assigned. WhatsApp sent to engineer; customer and salesperson emailed.');
     }
 
-    public function regenerateLink(ServiceTicket $ticket, EngineerLinkService $links)
+    public function regenerateLink(ServiceTicket $ticket, EngineerLinkService $links, NotificationService $notify)
     {
         $this->authorizeTicket($ticket);
         $asg = $ticket->assignments()->whereIn('status', ['active', 'accepted', 'completed'])->latest('id')->first();
         abort_unless($asg && $ticket->isOpen(), 422, 'No current engineer assignment.');
+        $asg->loadMissing('engineer');
         $link = $links->issue($asg);
+        $notify->whatsapp('engineer_assignment', $ticket->refresh(), $asg->engineer->whatsappNumber(), $asg->engineer->name, [
+            'engineer_name' => $asg->engineer->name,
+            'engineer_link' => $link,
+        ]);
         AuditLog::record('engineer_link.regenerated', $ticket);
 
-        return back()->with('engineer_link', $link)->with('success', 'A new secure link was generated. Previous links are revoked. Share it with the engineer manually if WhatsApp is unavailable.');
+        return back()->with('engineer_link', $link)->with('success', 'A new secure link was generated and shared with the engineer via WhatsApp. Share it with the engineer manually if WhatsApp is unavailable.');
     }
 
     public function pending(Request $request, ServiceTicket $ticket)
