@@ -45,7 +45,7 @@ class TicketService
 
         $ticket = DB::transaction(function () use ($data, $by, $public, $branch, $now, $received, $files) {
             $ticket = ServiceTicket::create([
-                'ticket_no' => $this->numbers->next($branch, (int) $received->format('Y')),
+                'ticket_no' => $this->numbers->next($branch, $received),
                 'branch_id' => $branch->id,
                 'customer_name' => $data['customer_name'],
                 'contact_person' => $data['contact_person'],

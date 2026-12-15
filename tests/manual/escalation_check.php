@@ -80,9 +80,10 @@ check('After ack, much later: level unchanged', $run('2026-12-20 12:00')[1], 3);
 
 // Ticket number uniqueness under sequential generation
 $nums = [];
-foreach (range(1, 20) as $i) $nums[] = app(App\Services\TicketNumberGenerator::class)->next($b, 2027);
+$testDate = \Illuminate\Support\Carbon::parse('2027-12-15');
+foreach (range(1, 20) as $i) $nums[] = app(App\Services\TicketNumberGenerator::class)->next($b, $testDate);
 check('20 sequential numbers unique', count(array_unique($nums)), 20);
-check('format', $nums[0], 'STMS-PUN-2027-00001');
+check('format', $nums[0], 'STMS-PUN-151227-00001');
 
 // Sales summary due logic
 $sched = App\Models\SalesReportSchedule::first();
