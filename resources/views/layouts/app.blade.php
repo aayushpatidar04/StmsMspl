@@ -36,7 +36,7 @@
 </nav>
 <div class="d-flex">
     <aside class="offcanvas-lg offcanvas-start sidebar d-print-none" id="sidebar" tabindex="-1">
-        <div class="offcanvas-body p-0 d-block">
+        <div class="offcanvas-body p-0 d-block" style="min-width: 200px;">
             <nav class="nav flex-column py-2">
                 @php
                 $nav = [
