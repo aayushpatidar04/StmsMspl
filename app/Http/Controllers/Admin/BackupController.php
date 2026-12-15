@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\AuditLog;
 use App\Services\BackupService;
+use Illuminate\Http\Request;
 
 class BackupController extends Controller
 {
@@ -25,12 +26,24 @@ class BackupController extends Controller
         }
     }
 
-    public function download(string $file, BackupService $backup)
+    public function download(Request $request, BackupService $backup)
     {
+        $file = $request->query('file');
+        abort_unless($file, 400);
         $path = $backup->path($file);
         abort_unless($path, 404);
         AuditLog::record('backup.downloaded', null, [], ['file' => $file]);
 
-        return response()->download($path);
+        return response()->streamDownload(function () use ($path) {
+            $handle = fopen($path, 'rb');
+            while (! feof($handle)) {
+                echo fread($handle, 8192);
+                flush();
+            }
+            fclose($handle);
+        }, $file, [
+            'Content-Type' => 'application/octet-stream',
+            'Content-Disposition' => 'attachment; filename="'.$file.'"',
+        ]);
     }
 }

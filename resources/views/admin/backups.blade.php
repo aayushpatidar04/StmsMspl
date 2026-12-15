@@ -8,7 +8,7 @@
     <thead><tr><th>File</th><th>Size</th><th>Created</th><th></th></tr></thead>
     <tbody>@forelse($files as $f)
         <tr><td>{{ $f['name'] }}</td><td>{{ number_format($f['size'] / 1048576, 2) }} MB</td><td>{{ \Illuminate\Support\Carbon::createFromTimestamp($f['time'])->timezone(config('app.timezone'))->format('d-M-Y h:i A') }}</td>
-            <td><a href="{{ route('admin.backups.download', $f['name']) }}" class="btn btn-sm btn-outline-primary">Download</a></td></tr>
+            <td><a href="{{ route('admin.backups.download', ['file' => $f['name']]) }}" class="btn btn-sm btn-outline-primary">Download</a></td></tr>
     @empty <tr><td colspan="4" class="text-muted text-center">No backups yet.</td></tr> @endforelse</tbody>
 </table></div>
 @endsection

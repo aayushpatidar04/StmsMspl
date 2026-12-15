@@ -140,6 +140,6 @@ Route::middleware(['auth', 'active'])->group(function () {
         Route::get('logs/{type}', [Admin\LogController::class, 'index'])->name('logs.index');
         Route::get('backups', [Admin\BackupController::class, 'index'])->name('backups.index');
         Route::post('backups', [Admin\BackupController::class, 'run'])->name('backups.run');
-        Route::get('backups/{file}', [Admin\BackupController::class, 'download'])->name('backups.download');
+        Route::get('backups/download', [Admin\BackupController::class, 'download'])->name('backups.download');
     });
 });
