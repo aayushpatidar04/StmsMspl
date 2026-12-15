@@ -293,6 +293,16 @@ class ReportController extends Controller
         return [['Ticket No', 'Branch', 'Customer', 'Product', 'Coverage', 'Billing Handover', 'Principal Claim', 'Spares Consumed', 'DRA Ref', 'CRM Ref', 'Closed'], $rows];
     }
 
+    protected function rOpportunity(Request $r, Carbon $from, Carbon $to, ?int $b): array
+    {
+        $rows = $this->tickets($r, $b)->whereBetween('closed_at', [$from, $to])->whereNotNull('new_business_opportunity')->where('new_business_opportunity', '!=', '')
+            ->with('branch', 'salesperson')->orderBy('closed_at')->get()
+            ->map(fn ($t) => [$t->ticket_no, $t->branch?->name, $t->customer_name, $t->contact_person, $t->contact_number, $t->productSummary(),
+                $t->new_business_opportunity, $t->salesperson?->name, fmt_dt($t->closed_at)])->all();
+
+        return [['Ticket No', 'Branch', 'Customer', 'Contact', 'Phone', 'Product', 'Opportunity', 'Salesperson', 'Closed'], $rows];
+    }
+
     protected function rEngineerRejection(Request $r, Carbon $from, Carbon $to, ?int $b): array
     {
         $rows = TicketAssignment::with('ticket.branch', 'engineer')
