@@ -21,7 +21,7 @@ class TicketController extends Controller
     protected function listQuery(Request $request)
     {
         return TicketQuery::filter(ServiceTicket::query()->visibleTo($request->user()), $request)
-            ->with(['branch', 'priority', 'category', 'currentAssignment.engineer', 'salesperson']);
+            ->with(['branch', 'priority', 'category', 'currentAssignment.engineer', 'salesperson', 'products']);
     }
 
     public function index(Request $request)
@@ -47,7 +47,7 @@ class TicketController extends Controller
         $rows = $this->listQuery($request)->with(['source', 'coverage', 'acknowledgedBy', 'openPendingAction.reason', 'latestVisit'])
             ->orderBy('received_at')->limit(20000)->get()->map(fn (ServiceTicket $t) => [
                 $t->ticket_no, $t->branch?->name, $t->customer_name, $t->contact_person, $t->contact_number, $t->contact_email,
-                $t->city, $t->product_make, $t->product_model, $t->product_capacity, $t->serial_number, $t->problem_description,
+                $t->city, $t->productSummary(), $t->serialSummary(), $t->problem_description,
                 $t->source?->name, $t->category?->name, $t->coverage?->name, $t->priority?->name, $t->salesperson?->name,
                 fmt_dt($t->received_at), fmt_dt($t->registered_at), fmt_dt($t->acknowledged_at), $t->acknowledgedBy?->name,
                 $t->currentAssignment?->engineer?->name, $t->currentAssignment ? fmt_dt($t->currentAssignment->plannedAt()) : '',
@@ -56,8 +56,8 @@ class TicketController extends Controller
             ]);
 
         return $excel->download('service-tickets-'.now()->format('Ymd-His'), 'Service Tickets', [
-            'Ticket No', 'Branch', 'Customer', 'Contact Person', 'Contact Number', 'Email', 'City', 'Make', 'Model', 'Capacity',
-            'Serial No', 'Complaint', 'Source', 'Category', 'Coverage', 'Priority', 'Salesperson', 'Received', 'Registered',
+            'Ticket No', 'Branch', 'Customer', 'Contact Person', 'Contact Number', 'Email', 'City', 'Product(s)',
+            'Serial No(s)', 'Complaint', 'Source', 'Category', 'Coverage', 'Priority', 'Salesperson', 'Received', 'Registered',
             'Acknowledged', 'Acknowledged By', 'Engineer', 'Scheduled', 'Actual Attendance', 'Visit Outcome', 'Pending Reason',
             'Resolved', 'Closed', 'Status', 'Escalation Level',
         ], $rows, $request->input('format', 'xlsx'));
@@ -91,12 +91,18 @@ class TicketController extends Controller
 
     public function duplicates(Request $request, TicketService $service)
     {
-        $dups = $service->findDuplicates($request->only('customer_name', 'contact_number', 'serial_number'))
+        $data = $request->validate([
+            'customer_name' => 'nullable|string|max:200',
+            'contact_number' => ['nullable', 'regex:/^\+?[\d\s\-]{10,16}$/'],
+            'serial_numbers' => 'nullable|array',
+            'serial_numbers.*' => 'string|max:100',
+        ]);
+        $dups = $service->findDuplicates($data)
             ->filter(fn ($t) => $request->user()->canAccessBranch($t->branch_id));
 
         return response()->json($dups->map(fn ($t) => [
             'ticket_no' => $t->ticket_no, 'customer' => $t->customer_name, 'contact' => $t->contact_number,
-            'serial' => $t->serial_number, 'complaint' => mb_strimwidth($t->problem_description, 0, 80, '…'),
+            'serial' => $t->serialSummary(), 'complaint' => mb_strimwidth($t->problem_description, 0, 80, '…'),
             'status' => S::label($t->status), 'url' => route('tickets.show', $t), 'received' => fmt_dt($t->received_at),
         ])->values());
     }
@@ -106,19 +112,24 @@ class TicketController extends Controller
         $this->authorizeTicket($ticket);
         $ticket->load([
             'branch', 'source', 'category', 'priority', 'coverage', 'salesperson', 'registeredBy', 'acknowledgedBy', 'closedBy',
-            'attachments', 'communications.user', 'statusHistory', 'assignments.engineer', 'assignments.supportEngineer',
+            'products', 'attachments', 'communications.user', 'statusHistory', 'assignments.engineer', 'assignments.supportEngineer',
             'assignments.assignedBy', 'visits.engineer', 'visits.fsrs', 'visits.updates', 'visits.participants.engineer',
             'visits.assignment', 'pendingActions.reason', 'escalations', 'notificationLogs', 'timestampCorrections.user',
             'currentAssignment.engineer', 'openPendingAction',
         ]);
         $engineers = Engineer::active()->where('branch_id', $ticket->branch_id)
             ->withCount('openAssignments')->orderBy('name')->get();
-        $previous = ServiceTicket::where('id', '!=', $ticket->id)->where(function ($q) use ($ticket) {
+        $serials = $ticket->products->pluck('serial_number')->filter()->all();
+        if (! $serials && $ticket->serial_number) {
+            $serials[] = $ticket->serial_number;
+        }
+        $previous = ServiceTicket::where('id', '!=', $ticket->id)->where(function ($q) use ($ticket, $serials) {
             $q->where('contact_number', $ticket->contact_number);
-            if ($ticket->serial_number) {
-                $q->orWhere('serial_number', $ticket->serial_number);
+            if ($serials) {
+                $q->orWhereIn('serial_number', $serials)
+                    ->orWhereHas('products', fn ($products) => $products->whereIn('serial_number', $serials));
             }
-        })->latest('received_at')->limit(10)->get();
+        })->with('products')->latest('received_at')->limit(10)->get();
 
         return view('tickets.show', $this->formData() + [
             'ticket' => $ticket,
@@ -126,7 +137,11 @@ class TicketController extends Controller
             'engineers' => $engineers,
             'pendingReasons' => Lookup::options('pending_reason'),
             'previous' => $previous,
-            'duplicates' => $ticket->status === S::NEW ? $service->findDuplicates($ticket->only('customer_name', 'contact_number', 'serial_number'), $ticket->id) : collect(),
+            'duplicates' => $ticket->status === S::NEW ? $service->findDuplicates([
+                'customer_name' => $ticket->customer_name,
+                'contact_number' => $ticket->contact_number,
+                'serial_numbers' => $serials,
+            ], $ticket->id) : collect(),
             'closureBlockers' => $ticket->isOpen() ? $service->closureBlockers($ticket) : [],
             'sla' => $this->slaStatus($ticket, $calc),
         ]);
@@ -162,7 +177,7 @@ class TicketController extends Controller
     public function print(ServiceTicket $ticket)
     {
         $this->authorizeTicket($ticket);
-        $ticket->load(['branch', 'category', 'priority', 'coverage', 'source', 'salesperson', 'visits.engineer', 'statusHistory', 'assignments.engineer']);
+        $ticket->load(['branch', 'category', 'priority', 'coverage', 'source', 'salesperson', 'products', 'visits.engineer', 'statusHistory', 'assignments.engineer']);
 
         return view('tickets.print', compact('ticket'));
     }

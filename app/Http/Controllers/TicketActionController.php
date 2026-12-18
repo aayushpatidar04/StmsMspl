@@ -5,12 +5,14 @@ namespace App\Http\Controllers;
 use App\Models\AuditLog;
 use App\Models\Engineer;
 use App\Models\ServiceTicket;
+use App\Http\Requests\TicketRequest;
 use App\Services\EngineerLinkService;
 use App\Services\NotificationService;
 use App\Services\TicketService;
 use App\Support\TicketStatus as S;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
 /**
@@ -32,6 +34,7 @@ class TicketActionController extends Controller
             'product_model' => 'nullable|string|max:100',
             'product_capacity' => 'nullable|string|max:60',
             'serial_number' => 'nullable|string|max:100',
+            ...TicketRequest::productRules(),
             'problem_description' => 'required|string|max:5000',
             'category_id' => 'required|exists:lookups,id',
             'coverage_id' => 'required|exists:lookups,id',
@@ -76,13 +79,33 @@ class TicketActionController extends Controller
             'site_address' => 'required|string|max:1000', 'city' => 'required|string|max:100', 'pin_code' => ['nullable', 'regex:/^\d{6}$/'],
             'product_make' => 'nullable|string|max:100', 'product_model' => 'nullable|string|max:100',
             'product_capacity' => 'nullable|string|max:60', 'serial_number' => 'nullable|string|max:100',
+            ...TicketRequest::productRules(),
             'category_id' => 'nullable|exists:lookups,id', 'coverage_id' => 'nullable|exists:lookups,id', 'priority_id' => 'nullable|exists:lookups,id',
             'salesperson_id' => 'nullable|exists:salespersons,id', 'extra_recipients' => 'nullable|string|max:1000',
             'principal_ref' => 'nullable|string|max:100', 'pm_due_date' => 'nullable|date',
         ]);
+        $productsSubmitted = array_key_exists('products', $data);
+        $products = $data['products'] ?? [];
+        if (! $productsSubmitted && array_intersect(['product_make', 'product_model', 'product_capacity', 'serial_number'], array_keys($data))) {
+            $productsSubmitted = true;
+            $products = [array_intersect_key($data, array_flip(['product_make', 'product_model', 'product_capacity', 'serial_number']))];
+        }
+        unset($data['products']);
         $old = $ticket->only(array_keys($data));
-        $ticket->update($data);
-        AuditLog::record('ticket.details_updated', $ticket, $old, $data);
+        $auditData = $data;
+        if ($productsSubmitted) {
+            $old['products'] = $ticket->products()->get()->map(fn ($product) => $product->only([
+                'product_make', 'product_model', 'product_capacity', 'serial_number',
+            ]))->all();
+            $auditData['products'] = $products;
+        }
+        DB::transaction(function () use ($ticket, $data, $productsSubmitted, $products) {
+            $ticket->update($data);
+            if ($productsSubmitted) {
+                $this->service->syncProducts($ticket, $products);
+            }
+        });
+        AuditLog::record('ticket.details_updated', $ticket, $old, $auditData);
 
         return back()->with('success', 'Ticket details updated.');
     }

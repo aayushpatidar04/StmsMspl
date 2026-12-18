@@ -103,6 +103,8 @@ final class TicketQuery
                 $q->where(fn ($w) => $w->where('ticket_no', 'like', $term)->orWhere('customer_name', 'like', $term)
                     ->orWhere('contact_number', 'like', $term)->orWhere('serial_number', 'like', $term)
                     ->orWhere('product_model', 'like', $term)->orWhere('product_make', 'like', $term)
+                    ->orWhereHas('products', fn ($products) => $products->where('serial_number', 'like', $term)
+                        ->orWhere('product_model', 'like', $term)->orWhere('product_make', 'like', $term))
                     ->orWhere('contact_person', 'like', $term)->orWhere('city', 'like', $term)
                     ->orWhere('principal_ref', 'like', $term));
             })

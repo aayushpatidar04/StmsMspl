@@ -16,13 +16,16 @@
 <script>
     // Duplicate warning (manual entry only - never auto-populates)
     let timer;
-    document.querySelectorAll('.dup-check').forEach(el => el.addEventListener('input', () => {
+    document.addEventListener('input', event => {
+        if (!event.target.matches('.dup-check')) return;
         clearTimeout(timer);
         timer = setTimeout(async () => {
             const p = new URLSearchParams({
                 customer_name: document.querySelector('[name=customer_name]').value,
                 contact_number: document.querySelector('[name=contact_number]').value,
-                serial_number: document.querySelector('[name=serial_number]').value,
+            });
+            document.querySelectorAll('[name^="products["][name$="[serial_number]"]').forEach((input, index) => {
+                if (input.value.trim()) p.append(`serial_numbers[${index}]`, input.value.trim());
             });
             const res = await fetch('{{ route('tickets.duplicates') }}?' + p, { headers: { Accept: 'application/json' } });
             const list = await res.json();
@@ -36,7 +39,7 @@
             });
             box.classList.toggle('d-none', list.length === 0);
         }, 600);
-    }));
+    });
     // Category-specific fields
     const cat = document.getElementById('category_id');
     const toggleCat = () => {

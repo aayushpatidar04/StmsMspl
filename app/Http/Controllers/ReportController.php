@@ -73,7 +73,7 @@ class ReportController extends Controller
     protected function ticketRow(ServiceTicket $t): array
     {
         return [
-            $t->ticket_no, $t->branch?->name, $t->customer_name, $t->city, $t->productSummary(), $t->serial_number,
+            $t->ticket_no, $t->branch?->name, $t->customer_name, $t->city, $t->productSummary(), $t->serialSummary(),
             mb_strimwidth($t->problem_description, 0, 100, '…'), $t->category?->name, fmt_dt($t->received_at),
             $t->currentAssignment?->engineer?->name ?? $t->latestVisit?->engineer?->name, S::label($t->status), fmt_dt($t->closed_at),
         ];
@@ -83,7 +83,7 @@ class ReportController extends Controller
 
     protected function withTicketRelations($q)
     {
-        return $q->with('branch', 'category', 'currentAssignment.engineer', 'latestVisit.engineer');
+        return $q->with('branch', 'category', 'currentAssignment.engineer', 'latestVisit.engineer', 'products');
     }
 
     protected function rDaily(Request $r, Carbon $from, Carbon $to, ?int $b): array
@@ -246,7 +246,9 @@ class ReportController extends Controller
         $term = trim((string) $r->input('q'));
         $rows = $term === '' ? collect() : $this->withTicketRelations($this->tickets($r, $b))
             ->where(fn ($w) => $w->where('serial_number', 'like', "%{$term}%")->orWhere('product_model', 'like', "%{$term}%")
-                ->orWhere('product_make', 'like', "%{$term}%"))
+                ->orWhere('product_make', 'like', "%{$term}%")
+                ->orWhereHas('products', fn ($products) => $products->where('serial_number', 'like', "%{$term}%")
+                    ->orWhere('product_model', 'like', "%{$term}%")->orWhere('product_make', 'like', "%{$term}%")))
             ->orderBy('received_at', 'desc')->limit(500)->get();
 
         return [self::TICKET_HEADERS, $rows->map(fn ($t) => $this->ticketRow($t))->all(), ['Search' => $term ?: 'Enter serial number, make or model']];
@@ -254,10 +256,29 @@ class ReportController extends Controller
 
     protected function rRepeat(Request $r, Carbon $from, Carbon $to, ?int $b): array
     {
-        $groups = $this->tickets($r, $b)->whereBetween('received_at', [$from, $to])->whereNotNull('serial_number')->where('serial_number', '!=', '')
-            ->select('serial_number', DB::raw('count(*) as c'), DB::raw('min(customer_name) as customer'), DB::raw('min(product_model) as model'),
-                DB::raw(DB::getDriverName() === 'mysql' ? 'group_concat(ticket_no order by received_at separator ", ") as tickets' : "group_concat(ticket_no, ', ') as tickets"))
-            ->groupBy('serial_number')->having('c', '>', 1)->orderByDesc('c')->get();
+        $branchIds = $r->user()->accessibleBranchIds();
+        $scope = fn ($query) => $query->whereBetween('t.received_at', [$from, $to])
+            ->when($b, fn ($q) => $q->where('t.branch_id', $b))
+            ->when($branchIds !== null, fn ($q) => $q->whereIn('t.branch_id', $branchIds ?: [0]))
+            ->whereNull('t.deleted_at');
+        $legacy = $scope(DB::table('service_tickets as t'))
+            ->whereNotNull('t.serial_number')->where('t.serial_number', '!=', '')
+            ->selectRaw('t.id as ticket_id, t.serial_number, t.customer_name, t.product_model, t.ticket_no, t.received_at');
+        $additional = $scope(DB::table('service_ticket_products as p')->join('service_tickets as t', 't.id', '=', 'p.service_ticket_id'))
+            ->whereNotNull('p.serial_number')->where('p.serial_number', '!=', '')
+            ->selectRaw('t.id as ticket_id, p.serial_number, t.customer_name, p.product_model, t.ticket_no, t.received_at');
+        $productRows = $legacy->union($additional);
+        $perTicket = DB::query()->fromSub($productRows, 'product_rows')
+            ->select('ticket_id', 'serial_number')
+            ->selectRaw('min(customer_name) as customer, min(product_model) as model, min(ticket_no) as ticket_no, min(received_at) as received_at')
+            ->groupBy('ticket_id', 'serial_number');
+        $ticketList = DB::getDriverName() === 'mysql'
+            ? 'group_concat(ticket_no order by received_at separator ", ") as tickets'
+            : "group_concat(ticket_no, ', ') as tickets";
+        $groups = DB::query()->fromSub($perTicket, 'ticket_products')
+            ->select('serial_number')
+            ->selectRaw('count(*) as c, min(customer) as customer, min(model) as model, '.$ticketList)
+            ->groupBy('serial_number')->havingRaw('count(*) > 1')->orderByDesc('c')->get();
 
         return [['Serial No', 'Customer', 'Model', 'Complaints', 'Tickets'], $groups->map(fn ($g) => [$g->serial_number, $g->customer, $g->model, $g->c, $g->tickets])->all()];
     }
@@ -265,7 +286,7 @@ class ReportController extends Controller
     protected function rSalesperson(Request $r, Carbon $from, Carbon $to, ?int $b): array
     {
         $rows = $this->tickets($r, $b)->whereBetween('received_at', [$from, $to])->whereNotNull('salesperson_id')
-            ->with('salesperson', 'branch', 'currentAssignment.engineer', 'openPendingAction')->orderBy('salesperson_id')->orderBy('received_at')->get()
+            ->with('salesperson', 'branch', 'currentAssignment.engineer', 'openPendingAction', 'products')->orderBy('salesperson_id')->orderBy('received_at')->get()
             ->map(fn ($t) => [$t->salesperson?->name, $t->ticket_no, $t->branch?->name, $t->customer_name, $t->productSummary(),
                 $t->currentAssignment?->engineer?->name, S::label($t->status), $t->openPendingAction?->next_action, fmt_dt($t->received_at), fmt_dt($t->closed_at)])->all();
 
@@ -275,8 +296,8 @@ class ReportController extends Controller
     protected function rPmDue(Request $r, Carbon $from, Carbon $to, ?int $b): array
     {
         $rows = $this->tickets($r, $b)->whereNotNull('pm_due_date')->whereBetween('pm_due_date', [$from->toDateString(), $to->toDateString()])
-            ->with('branch')->orderBy('pm_due_date')->get()
-            ->map(fn ($t) => [$t->pm_due_date->format('d-M-Y'), $t->customer_name, $t->city, $t->productSummary(), $t->serial_number, $t->ticket_no, $t->branch?->name])->all();
+            ->with('branch', 'products')->orderBy('pm_due_date')->get()
+            ->map(fn ($t) => [$t->pm_due_date->format('d-M-Y'), $t->customer_name, $t->city, $t->productSummary(), $t->serialSummary(), $t->ticket_no, $t->branch?->name])->all();
 
         return [['PM Due Date', 'Customer', 'City', 'Product', 'Serial No', 'Reference Ticket', 'Branch'], $rows];
     }

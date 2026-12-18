@@ -17,11 +17,31 @@ class TicketRequest extends FormRequest
 
     protected function prepareForValidation(): void
     {
-        $clean = fn ($v) => $v === null ? null : trim(preg_replace('/\s+/', ' ', (string) $v));
+        $clean = fn ($v) => is_string($v) ? trim(preg_replace('/\s+/', ' ', $v)) : $v;
+        $products = $this->input('products');
+        if (! is_array($products)) {
+            $products = [];
+        }
+        if (! $products && collect(['product_make', 'product_model', 'product_capacity', 'serial_number'])
+            ->contains(fn ($key) => filled($this->input($key)))) {
+            $products[] = [
+                'product_make' => $this->input('product_make'),
+                'product_model' => $this->input('product_model'),
+                'product_capacity' => $this->input('product_capacity'),
+                'serial_number' => $this->input('serial_number'),
+            ];
+        }
+        $products = array_map(
+            fn ($product) => is_array($product) ? array_map($clean, $product) : $product,
+            $products,
+        );
+        $contactNumber = $this->input('contact_number');
+
         $this->merge([
-            'contact_number' => $this->contact_number ? preg_replace('/[^\d+]/', '', $this->contact_number) : null,
-            'customer_name' => $clean($this->customer_name),
-            'serial_number' => $clean($this->serial_number),
+            'contact_number' => is_string($contactNumber) && $contactNumber !== '' ? preg_replace('/[^\d+]/', '', $contactNumber) : $contactNumber,
+            'customer_name' => $clean($this->input('customer_name')),
+            'serial_number' => $clean($this->input('serial_number')),
+            'products' => $products,
         ]);
     }
 
@@ -50,7 +70,7 @@ class TicketRequest extends FormRequest
             'principal_ref' => 'nullable|string|max:100',
             'attachments' => 'nullable|array|max:5',
             'attachments.*' => "file|mimes:jpg,jpeg,png,pdf,doc,docx,xls,xlsx,txt,eml,msg|max:{$kb}",
-        ] + ($internal ? [
+        ] + self::productRules() + ($internal ? [
             'category_id' => 'nullable|exists:lookups,id',
             'priority_id' => 'nullable|exists:lookups,id',
             'coverage_id' => 'nullable|exists:lookups,id',
@@ -62,6 +82,18 @@ class TicketRequest extends FormRequest
         ] : [
             'website' => 'prohibited', // honeypot
         ]);
+    }
+
+    public static function productRules(): array
+    {
+        return [
+            'products' => 'nullable|array',
+            'products.*' => 'array:product_make,product_model,product_capacity,serial_number',
+            'products.*.product_make' => 'nullable|string|max:100',
+            'products.*.product_model' => 'nullable|string|max:100',
+            'products.*.product_capacity' => 'nullable|string|max:60',
+            'products.*.serial_number' => 'nullable|string|max:100',
+        ];
     }
 
     public function rules(): array

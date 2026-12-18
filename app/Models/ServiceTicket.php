@@ -43,6 +43,7 @@ class ServiceTicket extends Model
     public function closedBy(): BelongsTo { return $this->belongsTo(User::class, 'closed_by'); }
     public function confirmedBy(): BelongsTo { return $this->belongsTo(User::class, 'confirmed_by'); }
 
+    public function products(): HasMany { return $this->hasMany(ServiceTicketProduct::class, 'service_ticket_id')->orderBy('id'); }
     public function attachments(): HasMany { return $this->hasMany(TicketAttachment::class); }
     public function communications(): HasMany { return $this->hasMany(TicketCommunication::class)->latest(); }
     public function statusHistory(): HasMany { return $this->hasMany(TicketStatusHistory::class)->orderBy('id'); }
@@ -98,7 +99,28 @@ class ServiceTicket extends Model
 
     public function productSummary(): string
     {
-        return trim(implode(' ', array_filter([$this->product_make, $this->product_model, $this->product_capacity]))) ?: '—';
+        $products = $this->relationLoaded('products') ? $this->getRelation('products') : $this->products()->get();
+        $summaries = $products->map(fn (ServiceTicketProduct $product) => $product->summary())->filter()->all();
+
+        if (! $summaries) {
+            $legacy = trim(implode(' ', array_filter([$this->product_make, $this->product_model, $this->product_capacity])));
+
+            return $legacy ?: '—';
+        }
+
+        return implode('; ', $summaries);
+    }
+
+    public function serialSummary(): string
+    {
+        $products = $this->relationLoaded('products') ? $this->getRelation('products') : $this->products()->get();
+        $serials = $products->pluck('serial_number')->filter()->all();
+
+        if (! $serials && $this->serial_number) {
+            $serials[] = $this->serial_number;
+        }
+
+        return implode(', ', $serials);
     }
 
     public function salesRecipients(): array

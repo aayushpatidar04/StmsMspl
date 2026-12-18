@@ -36,16 +36,9 @@ optional $categories etc. --}}
 
 <div class="card mb-3">
         <div class="card-header"><i class="bi bi-cpu"></i> Product details</div>
-        <div class="card-body row g-3">
-                <div class="col-md-3 col-6"><label class="form-label">Make</label><input name="product_make"
-                                value="{{ old('product_make') }}" class="form-control"></div>
-                <div class="col-md-3 col-6"><label class="form-label">Model</label><input name="product_model"
-                                value="{{ old('product_model') }}" class="form-control"></div>
-                <div class="col-md-3 col-6"><label class="form-label">Capacity</label><input name="product_capacity"
-                                value="{{ old('product_capacity') }}" class="form-control" placeholder="e.g. 10 kVA">
-                </div>
-                <div class="col-md-3 col-6"><label class="form-label">Serial Number</label><input name="serial_number"
-                                value="{{ old('serial_number') }}" class="form-control dup-check"></div>
+        <div class="card-body">
+                @include('tickets._product_rows', ['productRows' => old('products', [[]])])
+                <div class="form-text mt-2">Add one row for each product covered by this service request.</div>
         </div>
 </div>
 

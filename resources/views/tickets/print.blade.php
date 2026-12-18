@@ -12,7 +12,13 @@
     <tr><th>Branch</th><td>{{ $t->branch->name }}</td><th>Category / Coverage</th><td>{{ $t->category?->name }} / {{ $t->coverage?->name }}</td></tr>
     <tr><th>Customer</th><td>{{ $t->customer_name }}</td><th>Contact</th><td>{{ $t->contact_person }}, {{ $t->contact_number }}, {{ $t->contact_email }}</td></tr>
     <tr><th>Site</th><td colspan="3">{{ $t->site_address }}, {{ $t->city }} {{ $t->pin_code }}</td></tr>
-    <tr><th>Product</th><td>{{ $t->productSummary() }}</td><th>Serial no.</th><td>{{ $t->serial_number }}</td></tr>
+    <tr><th>Products</th><td colspan="3">
+        @forelse($t->products as $product)
+            <div>{{ $product->summary() ?: 'Product details not provided' }}@if($product->serial_number) · S/N {{ $product->serial_number }}@endif</div>
+        @empty
+            {{ $t->productSummary() }}@if($t->serial_number) · S/N {{ $t->serial_number }}@endif
+        @endforelse
+    </td></tr>
     <tr><th>Complaint</th><td colspan="3">{{ $t->problem_description }}</td></tr>
     <tr><th>Received</th><td>{{ fmt_dt($t->received_at) }}</td><th>Acknowledged</th><td>{{ fmt_dt($t->acknowledged_at) }}</td></tr>
     <tr><th>Resolved</th><td>{{ fmt_dt($t->resolved_at) }}</td><th>Closed</th><td>{{ fmt_dt($t->closed_at) }}</td></tr>

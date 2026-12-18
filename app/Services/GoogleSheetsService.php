@@ -105,9 +105,10 @@ class GoogleSheetsService
 
     protected function mapTicketToRow(ServiceTicket $t): array
     {
-        $t->loadMissing(['branch', 'assignments.engineer']);
+        $t->loadMissing(['branch', 'assignments.engineer', 'products']);
 
         $primaryAssignment = $t->assignments->first();
+        $hasMultipleProducts = $t->products->count() > 1;
 
         return [
             $t->id,                              // 0: ID
@@ -120,10 +121,10 @@ class GoogleSheetsService
             (string) $t->site_address,          // 7: Site Address
             (string) $t->city,                  // 8: City
             (string) ($t->pin_code ?? ''),      // 9: Pin Code
-            (string) ($t->product_make ?? ''),  // 10: Product Make
-            (string) ($t->product_model ?? ''), // 11: Product Model
-            (string) ($t->product_capacity ?? ''), // 12: Product Capacity
-            (string) ($t->serial_number ?? ''), // 13: Serial Number
+            (string) ($hasMultipleProducts ? $t->productSummary() : ($t->product_make ?? '')), // 10: Product Make
+            (string) ($hasMultipleProducts ? '' : ($t->product_model ?? '')), // 11: Product Model
+            (string) ($hasMultipleProducts ? '' : ($t->product_capacity ?? '')), // 12: Product Capacity
+            (string) $t->serialSummary(),       // 13: Serial Number(s)
             (string) $t->problem_description,   // 14: Problem Description
             (string) $t->status,                // 15: Status
             (string) ($primaryAssignment?->engineer?->name ?? ''), // 16: Assigned Engineer

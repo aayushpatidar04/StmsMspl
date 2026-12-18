@@ -52,9 +52,14 @@
                 </div>
                 <div class="col-md-6">
                     <dl class="dl-grid mb-3">
-                        <dt>Make / Model</dt><dd class="mb-0">{{ $t->product_make ?: '—' }} / {{ $t->product_model ?: '—' }}</dd>
-                        <dt>Capacity</dt><dd class="mb-0">{{ $t->product_capacity ?: '—' }}</dd>
-                        <dt>Serial no.</dt><dd class="mb-0">{{ $t->serial_number ?: '—' }}</dd>
+                        <dt>Products</dt>
+                        <dd class="mb-0">
+                            @forelse($t->products as $product)
+                                <div>{{ $product->summary() ?: 'Product details not provided' }}@if($product->serial_number) · S/N {{ $product->serial_number }}@endif</div>
+                            @empty
+                                <div>{{ $t->productSummary() }}@if($t->serial_number) · S/N {{ $t->serial_number }}@endif</div>
+                            @endforelse
+                        </dd>
                         <dt>Principal ref.</dt><dd class="mb-0">{{ $t->principal_ref ?: '—' }}</dd>
                         @foreach((array) $t->extra_fields as $k => $v)<dt>{{ ucwords(str_replace('_', ' ', $k)) }}</dt><dd class="mb-0">{{ $v }}</dd>@endforeach
                         @if($t->pm_due_date)<dt>PM due</dt><dd class="mb-0">{{ $t->pm_due_date->format('d-M-Y') }}</dd>@endif
@@ -283,12 +288,10 @@
                         <div class="col-6"><label class="form-label small req">Phone</label><input name="contact_number" value="{{ old('contact_number', $t->contact_number) }}" class="form-control form-control-sm" required></div>
                     </div>
                     <div class="mb-2"><label class="form-label small req">Email</label><input type="email" name="contact_email" value="{{ old('contact_email', $t->contact_email) }}" class="form-control form-control-sm" required></div>
-                    <div class="row g-2 mb-2">
-                        <div class="col-6"><label class="form-label small">Make</label><input name="product_make" value="{{ old('product_make', $t->product_make) }}" class="form-control form-control-sm"></div>
-                        <div class="col-6"><label class="form-label small">Model</label><input name="product_model" value="{{ old('product_model', $t->product_model) }}" class="form-control form-control-sm"></div>
-                        <div class="col-6"><label class="form-label small">Capacity</label><input name="product_capacity" value="{{ old('product_capacity', $t->product_capacity) }}" class="form-control form-control-sm"></div>
-                        <div class="col-6"><label class="form-label small">Serial no.</label><input name="serial_number" value="{{ old('serial_number', $t->serial_number) }}" class="form-control form-control-sm"></div>
-                    </div>
+                    @include('tickets._product_rows', ['productRows' => $t->products->isNotEmpty() ? $t->products : [[
+                        'product_make' => $t->product_make, 'product_model' => $t->product_model,
+                        'product_capacity' => $t->product_capacity, 'serial_number' => $t->serial_number,
+                    ]], 'compact' => true])
                     <div class="mb-2"><label class="form-label small req">Complaint</label><textarea name="problem_description" rows="2" class="form-control form-control-sm" required>{{ old('problem_description', $t->problem_description) }}</textarea></div>
                     <div class="mb-2"><label class="form-label small req">Service category</label><select name="category_id" class="form-select form-select-sm" required><option value="">Select…</option>@foreach($categories as $c)<option value="{{ $c->id }}" @selected(old('category_id', $t->category_id) == $c->id)>{{ $c->name }}</option>@endforeach</select></div>
                     <div class="row g-2 mb-2">
@@ -433,10 +436,10 @@
                 <div id="edit" class="accordion-collapse collapse" data-bs-parent="#more"><form method="POST" action="{{ route('tickets.details', $t) }}" class="accordion-body small">@csrf @method('PUT')
                     <textarea name="site_address" class="form-control form-control-sm mb-1" rows="2" required>{{ $t->site_address }}</textarea>
                     <div class="row g-1 mb-1"><div class="col-8"><input name="city" value="{{ $t->city }}" class="form-control form-control-sm" required></div><div class="col-4"><input name="pin_code" value="{{ $t->pin_code }}" class="form-control form-control-sm" placeholder="PIN"></div></div>
-                    <div class="row g-1 mb-1">
-                        <div class="col-6"><input name="product_make" value="{{ $t->product_make }}" class="form-control form-control-sm" placeholder="Make"></div><div class="col-6"><input name="product_model" value="{{ $t->product_model }}" class="form-control form-control-sm" placeholder="Model"></div>
-                        <div class="col-6"><input name="product_capacity" value="{{ $t->product_capacity }}" class="form-control form-control-sm" placeholder="Capacity"></div><div class="col-6"><input name="serial_number" value="{{ $t->serial_number }}" class="form-control form-control-sm" placeholder="Serial"></div>
-                    </div>
+                    @include('tickets._product_rows', ['productRows' => $t->products->isNotEmpty() ? $t->products : [[
+                        'product_make' => $t->product_make, 'product_model' => $t->product_model,
+                        'product_capacity' => $t->product_capacity, 'serial_number' => $t->serial_number,
+                    ]], 'compact' => true])
                     <select name="category_id" class="form-select form-select-sm mb-1"><option value="">Category…</option>@foreach($categories as $c)<option value="{{ $c->id }}" @selected($t->category_id == $c->id)>{{ $c->name }}</option>@endforeach</select>
                     <select name="coverage_id" class="form-select form-select-sm mb-1"><option value="">Coverage…</option>@foreach($coverages as $c)<option value="{{ $c->id }}" @selected($t->coverage_id == $c->id)>{{ $c->name }}</option>@endforeach</select>
                     <select name="priority_id" class="form-select form-select-sm mb-1">@foreach($priorities as $c)<option value="{{ $c->id }}" @selected($t->priority_id == $c->id)>{{ $c->name }}</option>@endforeach</select>

@@ -37,13 +37,14 @@ class TicketService
     public function register(array $data, ?User $by, bool $public, array $files = []): ServiceTicket
     {
         $branch = Branch::findOrFail($data['branch_id']);
+        $products = $this->normalizeProducts($data);
         $now = now();
         $received = ! $public && ! empty($data['received_at']) ? Carbon::parse($data['received_at']) : $now;
         if ($received->gt($now)) {
             $received = $now;
         }
 
-        $ticket = DB::transaction(function () use ($data, $by, $public, $branch, $now, $received, $files) {
+        $ticket = DB::transaction(function () use ($data, $products, $by, $public, $branch, $now, $received, $files) {
             $ticket = ServiceTicket::create([
                 'ticket_no' => $this->numbers->next($branch, $received),
                 'branch_id' => $branch->id,
@@ -54,10 +55,10 @@ class TicketService
                 'site_address' => $data['site_address'],
                 'city' => $data['city'],
                 'pin_code' => $data['pin_code'] ?? null,
-                'product_make' => $data['product_make'] ?? null,
-                'product_model' => $data['product_model'] ?? null,
-                'product_capacity' => $data['product_capacity'] ?? null,
-                'serial_number' => $data['serial_number'] ?? null,
+                'product_make' => $products[0]['product_make'] ?? null,
+                'product_model' => $products[0]['product_model'] ?? null,
+                'product_capacity' => $products[0]['product_capacity'] ?? null,
+                'serial_number' => $products[0]['serial_number'] ?? null,
                 'problem_description' => $data['problem_description'],
                 'source_id' => $data['source_id'] ?? null,
                 'category_id' => $data['category_id'] ?? null,
@@ -77,6 +78,8 @@ class TicketService
                 'registered_by' => $by?->id,
                 'escalation_level' => 1,
             ]);
+            $this->syncProducts($ticket, $products);
+            $ticket->load('products');
             $this->history($ticket, null, S::NEW, $by, $public ? 'Registered via public web form' : 'Registered internally',
                 $public ? ($data['requester_name'] ?? $data['contact_person']).' (web form)' : null);
             foreach ($files as $file) {
@@ -106,6 +109,51 @@ class TicketService
         return $ticket;
     }
 
+    /**
+     * @param  array<int, array<string, mixed>>  $products
+     */
+    public function syncProducts(ServiceTicket $ticket, array $products): void
+    {
+        $products = $this->normalizeProducts(['products' => $products]);
+        $ticket->products()->delete();
+        foreach ($products as $product) {
+            $ticket->products()->create($product);
+        }
+
+        $first = $products[0] ?? [];
+        $ticket->forceFill([
+            'product_make' => $first['product_make'] ?? null,
+            'product_model' => $first['product_model'] ?? null,
+            'product_capacity' => $first['product_capacity'] ?? null,
+            'serial_number' => $first['serial_number'] ?? null,
+        ])->save();
+        $ticket->unsetRelation('products');
+    }
+
+    /**
+     * @return array<int, array{product_make: ?string, product_model: ?string, product_capacity: ?string, serial_number: ?string}>
+     */
+    protected function normalizeProducts(array $data): array
+    {
+        $products = $data['products'] ?? [[
+            'product_make' => $data['product_make'] ?? null,
+            'product_model' => $data['product_model'] ?? null,
+            'product_capacity' => $data['product_capacity'] ?? null,
+            'serial_number' => $data['serial_number'] ?? null,
+        ]];
+
+        return collect($products)
+            ->filter(fn ($product) => is_array($product) && collect($product)->contains(fn ($value) => filled($value)))
+            ->map(fn (array $product) => [
+                'product_make' => $product['product_make'] ?? null,
+                'product_model' => $product['product_model'] ?? null,
+                'product_capacity' => $product['product_capacity'] ?? null,
+                'serial_number' => $product['serial_number'] ?? null,
+            ])
+            ->values()
+            ->all();
+    }
+
     public function storeTicketAttachment(ServiceTicket $ticket, UploadedFile $file, ?string $by): TicketAttachment
     {
         $path = $file->store('tickets/'.$ticket->id, 'local');
@@ -119,15 +167,17 @@ class TicketService
     /** Possible duplicate open tickets (warning only – never auto-populates). */
     public function findDuplicates(array $d, ?int $exceptId = null): Collection
     {
-        $q = ServiceTicket::open()->with('branch')->when($exceptId, fn ($q) => $q->where('id', '!=', $exceptId));
-        $q->where(function ($w) use ($d) {
+        $q = ServiceTicket::open()->with(['branch', 'products'])->when($exceptId, fn ($q) => $q->where('id', '!=', $exceptId));
+        $serials = collect($d['serial_numbers'] ?? [$d['serial_number'] ?? null])->filter()->unique()->values();
+        $q->where(function ($w) use ($d, $serials) {
             $any = false;
             if (! empty($d['contact_number'])) {
                 $w->orWhere('contact_number', preg_replace('/\s+/', '', $d['contact_number']));
                 $any = true;
             }
-            if (! empty($d['serial_number'])) {
-                $w->orWhere('serial_number', $d['serial_number']);
+            if ($serials->isNotEmpty()) {
+                $w->orWhereIn('serial_number', $serials)
+                    ->orWhereHas('products', fn ($products) => $products->whereIn('serial_number', $serials->all()));
                 $any = true;
             }
             if (! empty($d['customer_name']) && mb_strlen($d['customer_name']) >= 4) {
@@ -183,14 +233,22 @@ class TicketService
             $t->fill([
                 'customer_name' => $data['customer_name'], 'contact_person' => $data['contact_person'],
                 'contact_number' => $data['contact_number'], 'contact_email' => $data['contact_email'],
-                'product_make' => $data['product_make'] ?? $t->product_make, 'product_model' => $data['product_model'] ?? $t->product_model,
-                'product_capacity' => $data['product_capacity'] ?? $t->product_capacity, 'serial_number' => $data['serial_number'] ?? $t->serial_number,
                 'problem_description' => $data['problem_description'],
                 'category_id' => $data['category_id'], 'coverage_id' => $data['coverage_id'], 'priority_id' => $data['priority_id'],
                 'expected_next_update_at' => $data['expected_next_update_at'],
                 'acknowledged_at' => now(), 'acknowledged_by' => $user->id,
             ]);
-            $t->save();
+            if (array_key_exists('products', $data)) {
+                $this->syncProducts($t, $data['products']);
+            } else {
+                $products = $t->products()->get()->map(fn ($product) => $product->only([
+                    'product_make', 'product_model', 'product_capacity', 'serial_number',
+                ]))->all() ?: [[]];
+                $products[0] = array_replace($products[0], array_intersect_key($data, array_flip([
+                    'product_make', 'product_model', 'product_capacity', 'serial_number',
+                ])));
+                $this->syncProducts($t, $products);
+            }
             $this->setStatus($t, S::ACKNOWLEDGED, $user, 'Service request acknowledged');
         });
         $t->refresh();

@@ -56,7 +56,7 @@ class NotificationService
                 'contact_number' => $t->contact_number,
                 'site_location' => trim($t->city.($t->pin_code ? ' - '.$t->pin_code : '')),
                 'site_address' => $t->site_address,
-                'product_details' => $t->productSummary().($t->serial_number ? ' (S/N '.$t->serial_number.')' : ''),
+                'product_details' => $t->productSummary().($t->serialSummary() ? ' (S/N '.$t->serialSummary().')' : ''),
                 'problem_description' => $t->problem_description,
                 'received_at' => fmt_dt($t->received_at),
                 'priority' => $t->priority?->name ?? '—',

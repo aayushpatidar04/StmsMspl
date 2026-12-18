@@ -17,8 +17,13 @@
         <a href="{{ $ticket->mapsUrl() }}" target="_blank" class="btn btn-sm btn-outline-primary mt-2"><i class="bi bi-sign-turn-right"></i> Navigate with Google Maps</a>
         <hr>
         <dl class="dl-grid small mb-0" style="grid-template-columns:120px 1fr">
-            <dt>Product</dt><dd class="mb-0">{{ $ticket->product_make }} {{ $ticket->product_model }} {{ $ticket->product_capacity }}</dd>
-            <dt>Serial no.</dt><dd class="mb-0">{{ $ticket->serial_number ?: '—' }}</dd>
+            <dt>Products</dt><dd class="mb-0">
+                @forelse($ticket->products as $product)
+                    <div>{{ $product->summary() ?: 'Product details not provided' }}@if($product->serial_number) · S/N {{ $product->serial_number }}@endif</div>
+                @empty
+                    {{ $ticket->productSummary() }}@if($ticket->serial_number) · S/N {{ $ticket->serial_number }}@endif
+                @endforelse
+            </dd>
             <dt>Warranty / AMC</dt><dd class="mb-0">{{ $ticket->coverage?->name ?? '—' }}</dd>
             <dt>Category</dt><dd class="mb-0">{{ $ticket->category?->name ?? '—' }}</dd>
             <dt>Scheduled</dt><dd class="mb-0 fw-semibold">{{ fmt_dt($asg->plannedAt()) }}</dd>

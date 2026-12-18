@@ -47,7 +47,7 @@
                 <tr>
                     <td><a href="{{ route('tickets.show', $t) }}" class="fw-semibold">{{ $t->ticket_no }}</a><div class="small text-muted">{{ $t->branch->code }} · {{ $t->category?->name }}</div></td>
                     <td>{{ $t->customer_name }}<div class="small text-muted">{{ $t->city }} · {{ $t->contact_number }}</div></td>
-                    <td class="small">{{ $t->productSummary() }}@if($t->serial_number)<div class="text-muted">S/N {{ $t->serial_number }}</div>@endif</td>
+                    <td class="small">{{ $t->productSummary() }}@if($t->serialSummary())<div class="text-muted">S/N {{ $t->serialSummary() }}</div>@endif</td>
                     <td class="small" style="max-width:260px">{{ \Illuminate\Support\Str::limit($t->problem_description, 70) }}</td>
                     <td><span class="badge bg-{{ $t->priority?->color ?: 'secondary' }}">{{ $t->priority?->name }}</span></td>
                     <td class="small">{{ $t->currentAssignment?->engineer?->name ?? '—' }}</td>
