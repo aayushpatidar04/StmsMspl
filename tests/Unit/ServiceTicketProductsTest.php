@@ -17,7 +17,7 @@ class ServiceTicketProductsTest extends TestCase
             new ServiceTicketProduct(['product_make' => 'MSPL', 'product_model' => 'B2', 'product_capacity' => '20 kVA', 'serial_number' => 'SN-2']),
         ]));
 
-        $this->assertSame('MSPL A1 10 kVA; MSPL B2 20 kVA', $ticket->productSummary());
+        $this->assertSame('MSPL A1 10 kVA, MSPL B2 20 kVA', $ticket->productSummary());
         $this->assertSame('SN-1, SN-2', $ticket->serialSummary());
     }
 

@@ -108,7 +108,7 @@ class ServiceTicket extends Model
             return $legacy ?: '—';
         }
 
-        return implode('; ', $summaries);
+        return implode(', ', $summaries);
     }
 
     public function serialSummary(): string
