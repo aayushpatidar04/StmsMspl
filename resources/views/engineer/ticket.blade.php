@@ -202,21 +202,28 @@
     document.getElementById('fileInput').addEventListener('change', e => { add(e.target.files, 'upload'); e.target.value = ''; });
     btn.addEventListener('click', async () => {
         btn.disabled = true;
-        const fd = new FormData();
-        files.forEach(f => fd.append('files[]', f.file));
-        fd.append('source', files.some(f => f.source === 'camera') ? 'camera' : 'upload');
-        for (let attempt = 1; attempt <= 3; attempt++) {
-            msg.className = 'small mt-2 text-muted'; msg.textContent = `Uploading… (attempt ${attempt})`;
-            try {
-                const r = await fetch('{{ route('engineer.fsr.upload', $token) }}', { method: 'POST', body: fd, headers: { 'X-CSRF-TOKEN': csrf, Accept: 'application/json' } });
-                const j = await r.json().catch(() => ({}));
-                if (r.ok) { msg.className = 'small mt-2 text-success'; msg.textContent = j.message || 'Uploaded'; setTimeout(() => location.reload(), 600); return; }
-                if (r.status === 422) { msg.className = 'small mt-2 text-danger'; msg.textContent = j.message || 'Upload rejected'; break; }
-            } catch (e) { /* network error – retry */ }
-            await new Promise(res => setTimeout(res, 2000 * attempt));
+        let uploaded = 0, failed = 0;
+        const total = files.length;
+        for (const f of files) {
+            const fd = new FormData();
+            fd.append('files[]', f.file);
+            fd.append('source', f.source);
+            let ok = false;
+            for (let attempt = 1; attempt <= 3; attempt++) {
+                msg.className = 'small mt-2 text-muted'; msg.textContent = `Uploading ${uploaded + 1} of ${total}… (attempt ${attempt})`;
+                try {
+                    const r = await fetch('{{ route('engineer.fsr.upload', $token) }}', { method: 'POST', body: fd, headers: { 'X-CSRF-TOKEN': csrf, Accept: 'application/json' } });
+                    const j = await r.json().catch(() => ({}));
+                    if (r.ok) { ok = true; msg.className = 'small mt-2 text-success'; msg.textContent = j.message || 'Uploaded'; break; }
+                    if (r.status === 422) { msg.className = 'small mt-2 text-danger'; msg.textContent = j.message || 'Upload rejected'; failed++; break; }
+                } catch (e) { /* network error – retry */ }
+                await new Promise(res => setTimeout(res, 2000 * attempt));
+            }
+            if (ok) uploaded++;
+            else if (!failed) failed++;
         }
-        if (!msg.classList.contains('text-danger')) { msg.className = 'small mt-2 text-danger'; msg.textContent = 'Upload failed. Check your network and tap Upload again.'; }
-        btn.disabled = false;
+        if (failed === 0) { msg.className = 'small mt-2 text-success'; msg.textContent = `${uploaded} page(s) uploaded.`; setTimeout(() => location.reload(), 600); }
+        else { msg.className = 'small mt-2 text-danger'; msg.textContent = `${uploaded} uploaded, ${failed} failed. Check your network and tap Upload again.`; btn.disabled = false; }
     });
 })();
 </script>
